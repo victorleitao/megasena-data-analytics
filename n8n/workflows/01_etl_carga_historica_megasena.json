@@ -1,0 +1,229 @@
+{
+  "name": "01_etl_carga_historica_megasena",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ff18afd4-56d0-4d2a-8fc6-0e53e1a85ca3",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://servicebus3.caixa.gov.br/portaldeloterias/api/resultados/download?modalidade=Mega-Sena",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+            }
+          ]
+        },
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "35eb54aa-8970-4faa-9f8a-60c8afcc09d5",
+      "name": "HTTP Request - Download XLSX Caixa"
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "headerRow": true,
+          "includeEmptyCells": false,
+          "range": "A1:T5000"
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "5c61192a-b3d9-4b6b-9a91-fad34da2c49b",
+      "name": "Extrair Planilha",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\n// Remove acentos, espaços e padroniza nomes de colunas para snake_case\nfunction normalizeKey(key) {\n  return String(key)\n    .normalize('NFD')\n    .replace(/[\\u0300-\\u036f]/g, '')\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, '_')\n    .replace(/^_|_$/g, '');\n}\n\nfunction normalizeRow(raw) {\n  const out = {};\n  for (const [k, v] of Object.entries(raw)) {\n    out[normalizeKey(k)] = v;\n  }\n  return out;\n}\n\nfunction pick(obj, candidates) {\n  for (const key of candidates) {\n    if (obj[key] !== undefined && obj[key] !== null && String(obj[key]).trim() !== '') {\n      return obj[key];\n    }\n  }\n  return null;\n}\n\n// Trata data em string dd/mm/yyyy, serial numérico do Excel ou ISO\nfunction parseDateBR(val) {\n  if (val === null || val === undefined || val === '') return null;\n  if (typeof val === 'number') {\n    const utcDays = Math.floor(val - 25569);\n    return new Date(utcDays * 86400 * 1000).toISOString().slice(0, 10);\n  }\n  const str = String(val).trim();\n  const matchBR = str.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})/);\n  if (matchBR) return `${matchBR[3]}-${matchBR[2]}-${matchBR[1]}`;\n  const matchISO = str.match(/^(\\d{4}-\\d{2}-\\d{2})/);\n  if (matchISO) return matchISO[1];\n  return null;\n}\n\n// Trata moeda brasileira (\"R$ 1.234,56\") ou valor numérico nativo\nfunction parseMoneyBR(val, allowNull = false) {\n  if (val === null || val === undefined || String(val).trim() === '' || String(val).trim() === '-') {\n    return allowNull ? null : 0;\n  }\n  if (typeof val === 'number') {\n    return Number.isFinite(val) ? Number(val.toFixed(2)) : (allowNull ? null : 0);\n  }\n  let cleaned = String(val).replace(/R\\$/gi, '').replace(/\\s+/g, '');\n  if (cleaned.includes(',')) {\n    cleaned = cleaned.replace(/\\./g, '').replace(',', '.');\n  }\n  const num = parseFloat(cleaned);\n  return Number.isFinite(num) ? Number(num.toFixed(2)) : (allowNull ? null : 0);\n}\n\nfunction parseIntSafe(val) {\n  if (val === null || val === undefined || String(val).trim() === '') return 0;\n  const num = parseInt(String(val).replace(/\\D/g, ''), 10);\n  return Number.isInteger(num) ? num : 0;\n}\n\n// Map garante deduplicação por concurso (evita erro no ON CONFLICT em lote)\nconst concursosMap = new Map();\n\nfor (const item of items) {\n  const raw = item.json;\n  const norm = normalizeRow(raw);\n\n  const concurso = parseIntSafe(pick(norm, ['concurso']));\n  if (concurso <= 0) continue;\n\n  const cidadeUf = pick(norm, ['cidade_uf', 'cidade']);\n\n  // Se a planilha repetir um concurso em linhas extras para listar cidades, apenas concatena\n  if (concursosMap.has(concurso)) {\n    if (cidadeUf) {\n      const existente = concursosMap.get(concurso);\n      const atual = existente.cidades_uf_ganhadores || '';\n      if (!atual.includes(String(cidadeUf).trim())) {\n        existente.cidades_uf_ganhadores = atual\n          ? `${atual}; ${String(cidadeUf).trim()}`\n          : String(cidadeUf).trim();\n      }\n    }\n    continue;\n  }\n\n  const dataSorteio = parseDateBR(pick(norm, ['data_do_sorteio', 'data_sorteio', 'data']));\n  const dezenas = [1, 2, 3, 4, 5, 6].map((i) =>\n    parseIntSafe(pick(norm, [`bola${i}`, `bola_${i}`]))\n  );\n\n  // Validação de integridade: data válida + exatamente 6 dezenas únicas entre 1 e 60\n  const dezenasValidas =\n    dezenas.every((d) => d >= 1 && d <= 60) && new Set(dezenas).size === 6;\n\n  if (!dataSorteio || !dezenasValidas) continue;\n\n  const ganhadoresSena = parseIntSafe(pick(norm, ['ganhadores_6_acertos', 'ganhadores_sena']));\n  const anoSorteio = Number(dataSorteio.slice(0, 4));\n  const concursoEspecial = dataSorteio.endsWith('-12-31') && anoSorteio >= 2008;\n  const acumulado = ganhadoresSena === 0 && !concursoEspecial;\n\n  concursosMap.set(concurso, {\n    concurso,\n    data_sorteio: dataSorteio,\n    acumulado,\n    concurso_especial: concursoEspecial,\n    ganhadores_sena: ganhadoresSena,\n    premio_sena_unitario: parseMoneyBR(pick(norm, ['rateio_6_acertos', 'rateio_sena'])),\n    ganhadores_quina: parseIntSafe(pick(norm, ['ganhadores_5_acertos', 'ganhadores_quina'])),\n    premio_quina_unitario: parseMoneyBR(pick(norm, ['rateio_5_acertos', 'rateio_quina'])),\n    ganhadores_quadra: parseIntSafe(pick(norm, ['ganhadores_4_acertos', 'ganhadores_quadra'])),\n    premio_quadra_unitario: parseMoneyBR(pick(norm, ['rateio_4_acertos', 'rateio_quadra'])),\n    arrecadacao_total: parseMoneyBR(pick(norm, ['arrecadacao_total']), true),\n    valor_acumulado_proximo: parseMoneyBR(pick(norm, ['acumulado_6_acertos'])),\n    valor_acumulado_virada: parseMoneyBR(\n      pick(norm, ['acumulado_sorteio_especial_mega_da_virada', 'acumulado_mega_da_virada'])\n    ),\n    estimativa_proximo_premio: parseMoneyBR(pick(norm, ['estimativa_premio'])),\n    cidades_uf_ganhadores: cidadeUf ? String(cidadeUf).trim() : null,\n    observacao: pick(norm, ['observacao']) ? String(pick(norm, ['observacao'])).trim() : null,\n    dezenas,\n    raw_payload: raw,\n  });\n}\n\nconst todos = Array.from(concursosMap.values()).sort((a, b) => a.concurso - b.concurso);\nconst BATCH_SIZE = 250;\nconst lotes = [];\n\nfor (let i = 0; i < todos.length; i += BATCH_SIZE) {\n  const fatia = todos.slice(i, i + BATCH_SIZE);\n  lotes.push({\n    json: {\n      lote: Math.floor(i / BATCH_SIZE) + 1,\n      qtd_concursos: fatia.length,\n      concurso_inicial: fatia[0].concurso,\n      concurso_final: fatia[fatia.length - 1].concurso,\n      concursos: fatia,\n    },\n  });\n}\n\nreturn lotes;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "21963034-ee21-40c0-bb4e-0a2d76de09b7",
+      "name": "Transformar e Normalizar"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH dados AS (\n    SELECT *\n    FROM jsonb_to_recordset($1::jsonb) AS x(\n        concurso    INTEGER,\n        raw_payload JSONB\n    )\n),\nupserted AS (\n    INSERT INTO raw.ingestao_concursos (concurso, origem, payload, ingested_at)\n    SELECT\n        concurso,\n        'xlsx_historico',\n        raw_payload,\n        NOW()\n    FROM dados\n    ON CONFLICT (concurso, origem) DO UPDATE SET\n        payload     = EXCLUDED.payload,\n        ingested_at = NOW()\n    RETURNING 1\n)\nSELECT COUNT(*) AS registros_raw_gravados FROM upserted;",
+        "options": {
+          "queryReplacement": "=={{ [ JSON.stringify($json.concursos) ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        896,
+        0
+      ],
+      "id": "49595972-dd0a-40c8-a4f6-ef4db1e306ac",
+      "name": "Load RAW",
+      "credentials": {
+        "postgres": {
+          "id": "198FNm2A5494PnPF",
+          "name": "Postgres - Mega-Sena DW"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH dados AS (\n    SELECT *\n    FROM jsonb_to_recordset($1::jsonb) AS x(\n        concurso                  INTEGER,\n        data_sorteio              DATE,\n        acumulado                 BOOLEAN,\n        concurso_especial         BOOLEAN,\n        ganhadores_sena           INTEGER,\n        premio_sena_unitario      NUMERIC(15, 2),\n        ganhadores_quina          INTEGER,\n        premio_quina_unitario     NUMERIC(15, 2),\n        ganhadores_quadra         INTEGER,\n        premio_quadra_unitario    NUMERIC(15, 2),\n        arrecadacao_total         NUMERIC(15, 2),\n        valor_acumulado_proximo   NUMERIC(15, 2),\n        valor_acumulado_virada    NUMERIC(15, 2),\n        estimativa_proximo_premio NUMERIC(15, 2),\n        cidades_uf_ganhadores     TEXT,\n        observacao                TEXT\n    )\n),\nupserted AS (\n    INSERT INTO analytics.fato_concursos (\n        concurso, data_sorteio, acumulado, concurso_especial,\n        ganhadores_sena, premio_sena_unitario,\n        ganhadores_quina, premio_quina_unitario,\n        ganhadores_quadra, premio_quadra_unitario,\n        arrecadacao_total, valor_acumulado_proximo,\n        valor_acumulado_virada, estimativa_proximo_premio,\n        cidades_uf_ganhadores, observacao, updated_at\n    )\n    SELECT\n        concurso, data_sorteio, acumulado, concurso_especial,\n        ganhadores_sena, premio_sena_unitario,\n        ganhadores_quina, premio_quina_unitario,\n        ganhadores_quadra, premio_quadra_unitario,\n        arrecadacao_total, valor_acumulado_proximo,\n        valor_acumulado_virada, estimativa_proximo_premio,\n        cidades_uf_ganhadores, observacao, NOW()\n    FROM dados\n    ON CONFLICT (concurso) DO UPDATE SET\n        data_sorteio              = EXCLUDED.data_sorteio,\n        acumulado                 = EXCLUDED.acumulado,\n        concurso_especial         = EXCLUDED.concurso_especial,\n        ganhadores_sena           = EXCLUDED.ganhadores_sena,\n        premio_sena_unitario      = EXCLUDED.premio_sena_unitario,\n        ganhadores_quina          = EXCLUDED.ganhadores_quina,\n        premio_quina_unitario     = EXCLUDED.premio_quina_unitario,\n        ganhadores_quadra         = EXCLUDED.ganhadores_quadra,\n        premio_quadra_unitario    = EXCLUDED.premio_quadra_unitario,\n        arrecadacao_total         = EXCLUDED.arrecadacao_total,\n        valor_acumulado_proximo   = EXCLUDED.valor_acumulado_proximo,\n        valor_acumulado_virada    = EXCLUDED.valor_acumulado_virada,\n        estimativa_proximo_premio = EXCLUDED.estimativa_proximo_premio,\n        cidades_uf_ganhadores     = EXCLUDED.cidades_uf_ganhadores,\n        observacao                = EXCLUDED.observacao,\n        updated_at                = NOW()\n    RETURNING 1\n)\nSELECT COUNT(*) AS concursos_gravados FROM upserted;",
+        "options": {
+          "queryReplacement": "=={{ [ JSON.stringify($('Transformar e Normalizar').item.json.concursos) ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        0,
+        240
+      ],
+      "id": "a269d1bf-dfdf-4914-8e5c-717201e0c576",
+      "name": "Load Fato Concursos",
+      "credentials": {
+        "postgres": {
+          "id": "198FNm2A5494PnPF",
+          "name": "Postgres - Mega-Sena DW"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH dados AS (\n    SELECT *\n    FROM jsonb_to_recordset($1::jsonb) AS x(\n        concurso INTEGER,\n        dezenas  JSONB\n    )\n),\nunpivoted AS (\n    SELECT\n        d.concurso,\n        b.ordem_sorteio::SMALLINT AS ordem_sorteio,\n        b.dezena_txt::SMALLINT    AS dezena\n    FROM dados d\n    CROSS JOIN LATERAL jsonb_array_elements_text(d.dezenas)\n        WITH ORDINALITY AS b(dezena_txt, ordem_sorteio)\n),\nupserted AS (\n    INSERT INTO analytics.fato_dezenas_sorteadas (concurso, ordem_sorteio, dezena)\n    SELECT concurso, ordem_sorteio, dezena\n    FROM unpivoted\n    ON CONFLICT (concurso, dezena) DO NOTHING\n    RETURNING 1\n)\nSELECT COUNT(*) AS dezenas_gravadas FROM upserted;",
+        "options": {
+          "queryReplacement": "=={{ [ JSON.stringify($('Transformar e Normalizar').item.json.concursos) ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        224,
+        240
+      ],
+      "id": "6c430533-531f-4ad5-89ce-9960c0577220",
+      "name": "Load Fato Dezenas",
+      "credentials": {
+        "postgres": {
+          "id": "198FNm2A5494PnPF",
+          "name": "Postgres - Mega-Sena DW"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Download XLSX Caixa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Download XLSX Caixa": {
+      "main": [
+        [
+          {
+            "node": "Extrair Planilha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair Planilha": {
+      "main": [
+        [
+          {
+            "node": "Transformar e Normalizar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transformar e Normalizar": {
+      "main": [
+        [
+          {
+            "node": "Load RAW",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load RAW": {
+      "main": [
+        [
+          {
+            "node": "Load Fato Concursos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Fato Concursos": {
+      "main": [
+        [
+          {
+            "node": "Load Fato Dezenas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3c2b0fa1-1a90-433e-a132-60928d513e03",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7b460b6f884cae9bcb9d1172c9df24528e59e9e9a6aa584dfc4dadef0a45bbaa"
+  },
+  "nodeGroups": [],
+  "id": "9z08l7N33sfnrFbR",
+  "tags": []
+}
