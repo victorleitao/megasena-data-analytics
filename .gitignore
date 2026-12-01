@@ -1,0 +1,11 @@
+# Segredos e variáveis locais
+.env
+
+# Dados temporários ou planilhas baixadas manualmente
+*.xlsx
+*.csv
+
+# Arquivos temporários do SO e IDEs
+.DS_Store
+Thumbs.db
+.vscode/
