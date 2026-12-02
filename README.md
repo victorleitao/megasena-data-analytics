@@ -11,9 +11,10 @@ Pipeline de dados ponta a ponta (ETL + Data Warehouse + BI) para coleta, modelag
 ## Status do Projeto
 - [x] **Fase 1:** Infraestrutura isolada em Docker Compose (PostgreSQL + n8n) e schemas iniciais
 - [x] **Fase 2:** Modelagem dimensional/analítica em SQL (`raw` e `analytics`) e seed da `dim_dezenas`
-- [ ] **Fase 3:** ETL de carga histórica (Full Load) via planilha oficial da Caixa
-- [ ] **Fase 4:** ETL incremental agendado via API oficial da Caixa
-- [ ] **Fase 5:** Camada analítica (Views SQL) e Dashboard no Power BI
+- [x] **Fase 3:** ETL de carga histórica (Full Load) via planilha oficial da Caixa
+- [x] **Fase 4:** ETL incremental agendado via API oficial da Caixa (com *watermark* e *catch-up*)
+- [ ] **Fase 5:** Camada analítica (Views SQL) e Dashboard no Power BI *(em andamento)*
+- [ ] **Fase 6:** Documentação final, arquitetura e análise exploratória (EDA) em Python
 
 ## Como executar localmente
 1. Copie `.env.example` para `.env` e ajuste as credenciais e portas desejadas.
