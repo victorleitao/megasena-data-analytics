@@ -179,6 +179,6 @@ A ingestão combina dois workflows versionados em `n8n/workflows/`:
 
 ## Autor
 
-**Victor Leitão** — Análise de Dados & BI  
+**Victor Leitão** - Análise de Dados & BI  
 [![GitHub](https://img.shields.io/badge/GitHub-victorleitao-181717?style=flat-square&logo=github)](https://github.com/victorleitao)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Conectar-0A66C2?style=flat-square&logo=linkedin)](https://www.linkedin.com/in/victorleitao/)
