@@ -86,7 +86,7 @@ O Data Warehouse no PostgreSQL 16 separa a ingestão bruta (`raw`) da camada ana
 A ingestão combina dois workflows versionados em `n8n/workflows/`:
 
 1. **Carga Histórica (`Full Load`):** processa a planilha oficial da Caixa em lotes de 250 concursos via JavaScript, validando tipagens e carregando mais de 3.090 sorteios de forma idempotente.
-2. **Carga Incremental Agendada:** consulta diariamente o último concurso gravado no DW (*watermark*), compara com a API oficial da Caixa e executa *catch-up* automático de qualquer concurso pendente — sem duplicação de registros.
+2. **Carga Incremental Agendada:** consulta diariamente o último concurso gravado no DW (*watermark*), compara com a API oficial da Caixa e executa *catch-up* automático de qualquer concurso pendente (sem duplicação de registros).
 
 ![Workflow Incremental no n8n](docs/images/etl_incremental_n8n.png)
 
@@ -94,8 +94,8 @@ A ingestão combina dois workflows versionados em `n8n/workflows/`:
 
 ## Decisões de Engenharia & Problemas Reais Resolvidos
 
-* **Anomalia real de negócio — Mega da Virada 2025 (`#2955`):** durante a auditoria visual no Power BI, identificou-se que o concurso `#2955` (R$ 1,09 Bi) constava como sorteio regular devido ao adiamento inédito da edição de 2025 para **`01/01/2026`**, quebrando a heurística tradicional de `31/12`. A regra foi corrigida diretamente na fonte (DW + ambos os workflows do n8n), respeitando também o marco oficial de criação da Mega da Virada em 2009 (`#1140`) para manter o concurso `#1035` (`31/12/2008`) como regular.
-* **Idempotência e rastreabilidade:** todas as cargas utilizam `ON CONFLICT` (`DO UPDATE` na `raw` e `fato_concursos`; `DO NOTHING` em `fato_dezenas_sorteadas`), permitindo reexecuções completas sem duplicidade nem lacunas — auditadas via queries SQL de integridade (`generate_series` + checagem de 6 dezenas por sorteio).
+* **Anomalia real de negócio - Mega da Virada 2025 (`#2955`):** durante a auditoria visual no Power BI, identificou-se que o concurso `#2955` (R$ 1,09 Bi) constava como sorteio regular devido ao adiamento inédito da edição de 2025 para **`01/01/2026`**, quebrando a heurística tradicional de `31/12`. A regra foi corrigida diretamente na fonte (DW + ambos os workflows do n8n), respeitando também o marco oficial de criação da Mega da Virada em 2009 (`#1140`) para manter o concurso `#1035` (`31/12/2008`) como regular.
+* **Idempotência e rastreabilidade:** todas as cargas utilizam `ON CONFLICT` (`DO UPDATE` na `raw` e `fato_concursos`; `DO NOTHING` em `fato_dezenas_sorteadas`), permitindo reexecuções completas sem duplicidade nem lacunas, auditadas via queries SQL de integridade (`generate_series` + checagem de 6 dezenas por sorteio).
 * **Resiliência na ingestão:** sanitização de *null-bytes* (`\u0000`) antes da persistência em `JSONB` e processamento em JavaScript puro no n8n para manter a stack enxuta em Docker sem dependências externas de Python.
 * **Refinamento de BI em Full HD:** uso de medidas DAX auxiliares para teto dinâmico de eixos (`MAXX` + `ALLSELECTED`), formatação condicional inteligente (`Bi`/`Mi`) e `UNICHAR(160)` para uniformizar a largura das 10 colunas na Matriz do volante.
 
@@ -142,7 +142,7 @@ A ingestão combina dois workflows versionados em `n8n/workflows/`:
 ### Passo a passo
 1. **Clone o repositório e configure as variáveis de ambiente:**
    ```bash
-   git clone [https://github.com/victorleitao/megasena-data-analytics](https://github.com/victorleitao/megasena-data-analytics)
+   git clone https://github.com/victorleitao/megasena-data-analytics
    cd megasena-data-analytics
    cp .env.example .env
    ```
@@ -173,7 +173,7 @@ A ingestão combina dois workflows versionados em `n8n/workflows/`:
 - [x] **Fase 3:** ETL de carga histórica (*Full Load*) via planilha oficial da Caixa
 - [x] **Fase 4:** ETL incremental agendado via API oficial da Caixa (com *watermark* e *catch-up*)
 - [x] **Fase 5:** Camada analítica (SQL Views com *Gaps and Islands*), Modelagem Estrela (Kimball), medidas DAX e Dashboard Power BI Full HD
-- [x] **Fase 6:** Empacotamento de portfólio — capturas de tela, diagrama de arquitetura Mermaid e documentação final
+- [x] **Fase 6:** Empacotamento de portfólio - capturas de tela, diagrama de arquitetura Mermaid e documentação final
 
 ---
 
