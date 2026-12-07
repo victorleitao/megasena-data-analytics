@@ -13,8 +13,8 @@ Pipeline de dados ponta a ponta (ETL + Data Warehouse + BI) para coleta, modelag
 - [x] **Fase 2:** Modelagem dimensional/analítica em SQL (`raw` e `analytics`) e seed da `dim_dezenas`
 - [x] **Fase 3:** ETL de carga histórica (Full Load) via planilha oficial da Caixa
 - [x] **Fase 4:** ETL incremental agendado via API oficial da Caixa (com *watermark* e *catch-up*)
-- [ ] **Fase 5:** Camada analítica (Views SQL) e Dashboard no Power BI *(em andamento)*
-- [ ] **Fase 6:** Documentação final, arquitetura e análise exploratória (EDA) em Python
+- [x] **Fase 5 — Camada Analítica (SQL Views) e Dashboard Power BI:** Views analíticas (*Gaps and Islands*), Modelagem Estrela (Kimball), medidas DAX, páginas *Visão Geral* e *Inteligência das Dezenas* (Full HD) e *tooltip* personalizada.
+- [ ] **Fase 6 — Empacotamento de Portfólio:** Capturas de tela, diagrama de arquitetura, documentação final e publicação. *(em andamento)*
 
 ## Como executar localmente
 1. Copie `.env.example` para `.env` e ajuste as credenciais e portas desejadas.

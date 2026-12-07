@@ -43,36 +43,6 @@
     },
     {
       "parameters": {
-        "url": "https://servicebus2.caixa.gov.br/portaldeloterias/api/megasena",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "User-Agent",
-              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-            }
-          ]
-        },
-        "options": {
-          "allowUnauthorizedCerts": true,
-          "response": {
-            "response": {
-              "responseFormat": "json"
-            }
-          }
-        }
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        448,
-        0
-      ],
-      "id": "52d70c21-ccf3-4938-879f-068dd8eedc6a",
-      "name": "Get Ultimo API"
-    },
-    {
-      "parameters": {
         "jsCode": "const watermarkRow = $('Get Watermark').first().json;\nconst ultimoDw = Number(watermarkRow.ultimo_concurso_dw || 0);\n\nconst apiResp = $input.first().json;\nconst ultimoApi = Number(apiResp.numero || 0);\n\nif (!ultimoApi || ultimoApi <= ultimoDw) {\n  // Nenhum concurso novo: retornar array vazio interrompe o fluxo de forma limpa\n  return [];\n}\n\n// Limite de segurança por execução para não sobrecarregar a API da Caixa\nconst MAX_POR_EXECUCAO = 50;\nconst fim = Math.min(ultimoApi, ultimoDw + MAX_POR_EXECUCAO);\nconst pendentes = [];\n\nfor (let concurso = ultimoDw + 1; concurso <= fim; concurso++) {\n  pendentes.push({ json: { concurso } });\n}\n\nreturn pendentes;"
       },
       "type": "n8n-nodes-base.code",
@@ -109,8 +79,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        896,
-        0
+        -16,
+        304
       ],
       "id": "65d30675-06c1-4704-9e08-abbebfaacb3f",
       "name": "Buscar Concurso API"
@@ -122,8 +92,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1120,
-        0
+        208,
+        304
       ],
       "id": "10c297c1-1f3d-4773-b183-f5bc1239b63a",
       "name": "Transformar API"
@@ -139,8 +109,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        1344,
-        0
+        432,
+        304
       ],
       "id": "a07f0042-a7ec-475f-b618-7fc825d09506",
       "name": "Load RAW",
@@ -162,8 +132,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        1568,
-        0
+        656,
+        304
       ],
       "id": "54043898-b347-4c23-a5ac-fb346dc7231e",
       "name": "Load Fato Concursos",
@@ -185,8 +155,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        1792,
-        0
+        880,
+        304
       ],
       "id": "d25c4d72-bdc6-4c35-8ad8-b1434be722d1",
       "name": "Load Fato Dezenas",
@@ -196,6 +166,100 @@
           "name": "Postgres - Mega-Sena DW"
         }
       }
+    },
+    {
+      "parameters": {
+        "content": "### 1. Orquestração & Watermark\nConsulta o último concurso no DW e compara com a API da Caixa para calcular o *catch-up* automático.",
+        "height": 240,
+        "width": 896,
+        "color": "#1E3A5F"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -80
+      ],
+      "id": "072ba8bc-ef3b-4ca0-adc9-e19cfa1a408b",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "### 2. Extração & Transformação\nBusca apenas sorteios pendentes, sanitiza *null-bytes* e aplica a regra oficial da Mega da Virada.",
+        "height": 256,
+        "width": 432,
+        "color": "#784414"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        208
+      ],
+      "id": "41e01db5-9bda-4327-a274-5abfe0d53603",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "### 3. Carga Idempotente (PostgreSQL)\nGravação segura via `ON CONFLICT` na camada `raw` (`api_caixa`) e nas tabelas Fato (`analytics`).",
+        "height": 256,
+        "width": 688,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        384,
+        208
+      ],
+      "id": "80773e63-03ae-49b8-a38f-a0a78a43c5f2",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## ETL Incremental - Mega-Sena\n- **Fonte:** API Oficial Caixa\n- **Destino:** PostgreSQL (Star Schema)\n- **Frequência:** Diária + *catch-up* de lacunas",
+        "height": 240,
+        "width": 224,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        848,
+        -80
+      ],
+      "id": "eb3b6d25-e4b7-458d-a90a-73d0d6f6df91",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "url": "https://servicebus2.caixa.gov.br/portaldeloterias/api/megasena",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+            }
+          ]
+        },
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "id": "52d70c21-ccf3-4938-879f-068dd8eedc6a",
+      "name": "Get Último API"
     }
   ],
   "pinData": {},
@@ -215,18 +279,7 @@
       "main": [
         [
           {
-            "node": "Get Ultimo API",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Get Ultimo API": {
-      "main": [
-        [
-          {
-            "node": "Calcular Pendentes",
+            "node": "Get Último API",
             "type": "main",
             "index": 0
           }
@@ -287,6 +340,17 @@
           }
         ]
       ]
+    },
+    "Get Último API": {
+      "main": [
+        [
+          {
+            "node": "Calcular Pendentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -294,7 +358,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "669ce9b3-4c6b-45a1-a3c5-184a28e2358f",
+  "versionId": "c42cd49a-eae6-468f-9699-fbc7a02fcdd2",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "7b460b6f884cae9bcb9d1172c9df24528e59e9e9a6aa584dfc4dadef0a45bbaa"
