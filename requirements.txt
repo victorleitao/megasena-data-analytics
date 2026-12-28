@@ -1,0 +1,16 @@
+# Conexão com PostgreSQL e variáveis de ambiente
+sqlalchemy
+psycopg2-binary
+python-dotenv
+
+# Manipulação de dados e estatística
+pandas
+numpy
+scipy
+
+# Visualização de dados
+matplotlib
+seaborn
+
+# Suporte ao kernel Jupyter no VS Code
+ipykernel

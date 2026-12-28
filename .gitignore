@@ -1,5 +1,6 @@
 # Segredos e variáveis locais
 .env
+.venv
 
 # Dados temporários ou planilhas baixadas manualmente
 *.xlsx
@@ -9,3 +10,5 @@
 .DS_Store
 Thumbs.db
 .vscode/
+.ipynb_checkpoints/
+__pycache__/
