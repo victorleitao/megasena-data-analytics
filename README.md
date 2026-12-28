@@ -3,6 +3,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=for-the-badge&logo=postgresql&logoColor=white)
 ![n8n](https://img.shields.io/badge/n8n-ETL_Automation-EA4B71?style=for-the-badge&logo=n8n&logoColor=white)
 ![Power BI](https://img.shields.io/badge/Power_BI-Star_Schema_%26_DAX-F2C811?style=for-the-badge&logo=powerbi&logoColor=black)
+![Python](https://img.shields.io/badge/Python-Pandas_%7C_SciPy-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
 Pipeline de dados ponta a ponta (**ETL + Data Warehouse + Business Intelligence**) para coleta, auditoria, modelagem dimensional e análise histórica de todos os concursos da Mega-Sena (1996–2026) a partir das fontes oficiais da Caixa Econômica Federal.
@@ -33,6 +34,10 @@ flowchart LR
         DASH["Dashboard Full HD<br/>Visão Geral & Dezenas"]
     end
 
+    subgraph PY["Análise Estatística (Python)"]
+        NB["Jupyter Notebook<br/>Qui-Quadrado, TCL & Monte Carlo"]
+    end
+
     XLSX --> FL
     API --> INC
     FL -->|Upsert Idempotente| RAW
@@ -41,6 +46,8 @@ flowchart LR
     INC -->|Upsert Idempotente| RAW
     INC -->|Upsert Idempotente| ANA
     ANA --> MODEL --> DASH
+    ANA --> NB
+    ANA --> PY
 ```
 
 ---
@@ -109,6 +116,7 @@ A ingestão combina dois workflows versionados em `n8n/workflows/`:
 | **Orquestração & ETL** | n8n (JavaScript + HTTP/SQL) | Carga histórica em lotes e pipeline incremental diário com *catch-up* |
 | **Data Warehouse** | PostgreSQL 16 (`pgAdmin 4`) | Camadas `raw` e `analytics`, integridade referencial e views analíticas |
 | **Visualização (BI)** | Power BI Desktop | Modelo Estrela (Kimball), DAX avançado e dashboard interativo 1080p |
+| **Análise Estatística** | Python (Pandas, SciPy, SQLAlchemy) | Testes de hipóteses, simulações de Monte Carlo e visualização em notebooks |
 
 ---
 
@@ -120,14 +128,17 @@ A ingestão combina dois workflows versionados em `n8n/workflows/`:
 │   └── images/                  # Prints Full HD do dashboard, modelo e workflow
 ├── n8n/
 │   └── workflows/               # Workflows JSON versionados (carga histórica e incremental)
+├── notebooks/
+│   └── 01_analise_estatistica_megasena.ipynb  # EDA estatística conectada ao PostgreSQL
 ├── powerbi/
 │   └── megasena_dashboard.pbix  # Arquivo completo do dashboard Power BI
 ├── sql/
 │   └── ddl/                     # Scripts de criação de schemas, tabelas, seed e views
 ├── .env.example                 # Template de variáveis de ambiente (sem credenciais)
-├── .gitignore                   # Proteção de .env, volumes locais e arquivos temporários
+├── .gitignore                   # Proteção de .env, .venv, volumes locais e arquivos temporários
 ├── docker-compose.yml           # Orquestração dos containers PostgreSQL e n8n
-└── README.md
+├── README.md
+└── requirements.txt             # Dependências Python para análise estatística
 ```
 
 ---
@@ -138,6 +149,7 @@ A ingestão combina dois workflows versionados em `n8n/workflows/`:
 * Docker e Docker Compose instalados
 * Cliente SQL (pgAdmin 4 ou DBeaver)
 * Power BI Desktop (para abrir e atualizar o `.pbix`)
+* Python 3.10+ (para executar os notebooks de análise estatística)
 
 ### Passo a passo
 1. **Clone o repositório e configure as variáveis de ambiente:**
@@ -164,6 +176,15 @@ A ingestão combina dois workflows versionados em `n8n/workflows/`:
 5. **Abra o dashboard no Power BI Desktop:**
    Abra `powerbi/megasena_dashboard.pbix`, aponte a fonte de dados para o seu PostgreSQL local (caso tenha alterado host/porta) e clique em **Atualizar**.
 
+6. **Execute o notebook de análise estatística (Python):**
+   ```bash
+   python -m venv .venv
+   # Windows (PowerShell): .\.venv\Scripts\Activate.ps1
+   # Linux/macOS: source .venv/bin/activate
+   pip install -r requirements.txt
+   ```
+   Abra notebooks/01_analise_estatistica_megasena.ipynb no VS Code selecionando o kernel .venv e execute as células.
+
 ---
 
 ## Status do Projeto
@@ -174,6 +195,7 @@ A ingestão combina dois workflows versionados em `n8n/workflows/`:
 - [x] **Fase 4:** ETL incremental agendado via API oficial da Caixa (com *watermark* e *catch-up*)
 - [x] **Fase 5:** Camada analítica (SQL Views com *Gaps and Islands*), Modelagem Estrela (Kimball), medidas DAX e Dashboard Power BI Full HD
 - [x] **Fase 6:** Empacotamento de portfólio - capturas de tela, diagrama de arquitetura Mermaid e documentação final
+- [ ] **Fase 7:** Análise estatística avançada em Python (Teste Qui-Quadrado, Teorema Central do Limite, Simulação de Monte Carlo e gerador anti-rateio) *(em andamento)*
 
 ---
 
