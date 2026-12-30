@@ -75,6 +75,32 @@ Explora o comportamento estatístico das 60 dezenas por meio dos rankings **Top 
 
 ---
 
+## Análise Estatística & Simulações (Python)
+
+Além do dashboard em Power BI, o repositório inclui o notebook [`01_analise_estatistica_megasena.ipynb`](notebooks/01_analise_estatistica_megasena.ipynb) conectado diretamente ao schema `analytics` do PostgreSQL via **SQLAlchemy**, aplicando testes de hipóteses, simulações de Monte Carlo e Teoria dos Jogos sobre toda a série histórica (`3.099` concursos / `18.594` dezenas):
+
+* **Auditoria de Uniformidade ($\chi^2$ corrigido para amostragem sem reposição):** detectou desvio estatístico no histórico completo ($p = 0{,}0028$, concentrado na era de globo único pós-2009), porém com **tamanho de efeito trivial** (*Cohen's $w$* $= 0{,}0710 < 0{,}10$).
+* **Teorema Central do Limite & Hipergeométrica:** confirmou aderência plena da soma das 6 dezenas à Curva Normal $N(183;\; 40{,}58^2)$ (teste Kolmogorov-Smirnov $p = 0{,}5819$) e da paridade à Distribuição Hipergeométrica ($p = 0{,}2192$).
+* **Backtest Walk-Forward + Simulação de Monte Carlo (`14.995.000` bilhetes):** avaliando `2.999` sorteios sem vazamento de dados (*data leakage*), nenhuma heurística ("Quentes", "Frias" ou "Atrasadas") superou `5.000` apostadores aleatórios.
+* **Teoria dos Jogos (Viés de Calendário):** provou empiricamente em `3.082` concursos regulares que sorteios concentrados em datas de aniversário (`5-6` dezenas $\le 31$) aumentam o rateio na Quina em **`+102,7%`** e derrubam a mediana do prêmio unitário em **`-54,3%`** ($p \approx 10^{-55}$ no teste Mann-Whitney U), fundamentando o gerador de apostas simples anti-rateio.
+
+![Auditoria de Uniformidade - Teste Qui-Quadrado](docs/images/eda_qui_quadrado_dezenas.png)
+
+<details>
+  <summary><strong>Ver gráficos adicionais da Análise Estatística (TCL, Monte Carlo e Teoria dos Jogos)</strong></summary>
+  <br>
+  <h4>Teorema Central do Limite (Soma das Dezenas) e Distribuição Hipergeométrica (Paridade)</h4>
+  <img src="docs/images/eda_tcl_normal_paridade.png" alt="Teorema Central do Limite e Paridade">
+  <br><br>
+  <h4>Backtest Walk-Forward vs. Simulação de Monte Carlo (5.000 Apostadores Aleatórios)</h4>
+  <img src="docs/images/eda_monte_carlo_backtest.png" alt="Backtest Walk-Forward e Simulação de Monte Carlo">
+  <br><br>
+  <h4>Impacto Empírico do Viés de Calendário e Volante Anti-Rateio (6x10)</h4>
+  <img src="docs/images/eda_teoria_jogos_anti_rateio.png" alt="Viés de Calendário e Aposta Anti-Rateio">
+</details>
+
+---
+
 ## Modelagem Dimensional & SQL Analítico
 
 O Data Warehouse no PostgreSQL 16 separa a ingestão bruta (`raw`) da camada analítica pronta para consumo (`analytics`):
@@ -195,7 +221,7 @@ A ingestão combina dois workflows versionados em `n8n/workflows/`:
 - [x] **Fase 4:** ETL incremental agendado via API oficial da Caixa (com *watermark* e *catch-up*)
 - [x] **Fase 5:** Camada analítica (SQL Views com *Gaps and Islands*), Modelagem Estrela (Kimball), medidas DAX e Dashboard Power BI Full HD
 - [x] **Fase 6:** Empacotamento de portfólio - capturas de tela, diagrama de arquitetura Mermaid e documentação final
-- [ ] **Fase 7:** Análise estatística avançada em Python (Teste Qui-Quadrado, Teorema Central do Limite, Simulação de Monte Carlo e gerador anti-rateio) *(em andamento)*
+- [x] **Fase 7:** Análise estatística avançada em Python (Teste Qui-Quadrado, Teorema Central do Limite, Backtest Walk-Forward com Monte Carlo e Teoria dos Jogos anti-rateio)
 
 ---
 
