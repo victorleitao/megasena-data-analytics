@@ -79,8 +79,8 @@ Explora o comportamento estatístico das 60 dezenas por meio dos rankings **Top 
 
 Além do dashboard em Power BI, o repositório inclui o notebook [`01_analise_estatistica_megasena.ipynb`](notebooks/01_analise_estatistica_megasena.ipynb) conectado diretamente ao schema `analytics` do PostgreSQL via **SQLAlchemy**, aplicando testes de hipóteses, simulações de Monte Carlo e Teoria dos Jogos sobre toda a série histórica (`3.099` concursos / `18.594` dezenas):
 
-* **Auditoria de Uniformidade ($\chi^2$ corrigido para amostragem sem reposição):** detectou desvio estatístico no histórico completo ($p = 0{,}0028$, concentrado na era de globo único pós-2009), porém com **tamanho de efeito trivial** (*Cohen's $w$* $= 0{,}0710 < 0{,}10$).
-* **Teorema Central do Limite & Hipergeométrica:** confirmou aderência plena da soma das 6 dezenas à Curva Normal $N(183;\; 40{,}58^2)$ (teste Kolmogorov-Smirnov $p = 0{,}5819$) e da paridade à Distribuição Hipergeométrica ($p = 0{,}2192$).
+* **Auditoria de Uniformidade ($\chi^2$ corrigido para amostragem sem reposição):** detectou desvio estatístico no histórico completo ($p = 0\text{,}0028$, concentrado na era de globo único pós-2009), porém com **tamanho de efeito trivial** (*Cohen's* $w = 0\text{,}0710 < 0\text{,}10$).
+* **Teorema Central do Limite & Hipergeométrica:** confirmou aderência plena da soma das 6 dezenas à Curva Normal $N(183; 40\text{,}58^2)$ (teste Kolmogorov-Smirnov $p = 0\text{,}5819$) e da paridade à Distribuição Hipergeométrica ($p = 0\text{,}2192$).
 * **Backtest Walk-Forward + Simulação de Monte Carlo (`14.995.000` bilhetes):** avaliando `2.999` sorteios sem vazamento de dados (*data leakage*), nenhuma heurística ("Quentes", "Frias" ou "Atrasadas") superou `5.000` apostadores aleatórios.
 * **Teoria dos Jogos (Viés de Calendário):** provou empiricamente em `3.082` concursos regulares que sorteios concentrados em datas de aniversário (`5-6` dezenas $\le 31$) aumentam o rateio na Quina em **`+102,7%`** e derrubam a mediana do prêmio unitário em **`-54,3%`** ($p \approx 10^{-55}$ no teste Mann-Whitney U), fundamentando o gerador de apostas simples anti-rateio.
 
